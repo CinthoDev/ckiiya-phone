@@ -1,0 +1,18 @@
+bin/
+.env
+*.db
+*.db-shm
+*.db-wal
+control/internal/webui/dist/*
+!control/internal/webui/dist/.keep
+web/node_modules/
+web/dist/
+# Appliance build output: the binary, and the compiled Asterisk build.sh copies in.
+image/build/
+image/mkosi.extra/usr/local/bin/
+image/mkosi.extra/usr/local/lib/ckiiya-phone/
+image/mkosi.extra/usr/sbin/
+image/mkosi.extra/usr/lib/*
+!image/mkosi.extra/usr/lib/repart.d/
+image/mkosi.extra/var/
+web/tsconfig.tsbuildinfo

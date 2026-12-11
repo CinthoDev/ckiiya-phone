@@ -1,0 +1,76 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+    inputs:
+      build_image:
+        description: Also build the appliance disk image
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-go@v5
+        with: { go-version: "1.26", cache-dependency-path: control/go.sum }
+      - uses: actions/setup-node@v4
+        with: { node-version: "22", cache: npm, cache-dependency-path: web/package-lock.json }
+      - name: Web UI
+        working-directory: web
+        run: npm ci && npm run build
+      - name: Go vet and unit tests
+        working-directory: control
+        run: go vet ./... && go test ./...
+
+  e2e:
+    runs-on: ubuntu-24.04
+    needs: test
+    steps:
+      - uses: actions/checkout@v4
+      - name: Start Ckiiya Phone
+        env: { PHONE_ADMIN_USER: admin, PHONE_ADMIN_PASSWORD: ci-password-123, PHONE_LISTEN: ":8081" }
+        run: docker compose up -d --build && sleep 15 && docker compose ps
+      - name: PBX end-to-end tests
+        run: PHONE_IP=$(hostname -I | awk '{print $1}') API=http://127.0.0.1:8081 ADMIN_PASSWORD=ci-password-123 tests/e2e.sh
+      - name: Start Ckiiya SBC alongside
+        env: { SBC_ADMIN_USER: admin, SBC_ADMIN_PASSWORD: ci-password-123 }
+        run: |
+          git clone --depth 1 https://github.com/CinthoDev/ckiiya-sbc.git /tmp/ckiiya-sbc
+          cd /tmp/ckiiya-sbc && docker compose up -d --build && sleep 20 && docker compose ps
+      - name: Calls through Ckiiya SBC
+        run: HOST_IP=$(hostname -I | awk '{print $1}') SBC_PASSWORD=ci-password-123 PHONE_PASSWORD=ci-password-123 tests/e2e-sbc.sh
+      - name: Logs on failure
+        if: failure()
+        run: |
+          docker compose logs --tail 200
+          docker compose exec -T asterisk tail -n 200 /var/lib/ckiiya-phone/log/messages || true
+          (cd /tmp/ckiiya-sbc && docker compose logs --tail 100) || true
+
+  image:
+    if: github.event_name == 'workflow_dispatch' && inputs.build_image
+    runs-on: ubuntu-24.04
+    needs: test
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-go@v5
+        with: { go-version: "1.26", cache-dependency-path: control/go.sum }
+      - uses: actions/setup-node@v4
+        with: { node-version: "22" }
+      - name: Install mkosi
+        run: |
+          sudo apt-get update && sudo apt-get install -y debian-archive-keyring qemu-utils zstd systemd-boot-efi
+          pipx install git+https://github.com/systemd/mkosi.git@v25.3
+      - name: Build image
+        run: sudo env "PATH=$PATH" ./image/build.sh
+      - uses: actions/upload-artifact@v4
+        with:
+          name: ckiiya-phone-image
+          path: image/build/ckiiya-phone-*-amd64.qcow2

@@ -1,0 +1,109 @@
+@import "tailwindcss";
+@import "@fontsource/sora/latin-600.css";
+@import "@fontsource/sora/latin-700.css";
+@import "@fontsource/dm-sans/latin-400.css";
+@import "@fontsource/dm-sans/latin-500.css";
+@import "@fontsource/dm-sans/latin-700.css";
+@import "@fontsource/dm-mono/latin-400.css";
+@import "@fontsource/dm-mono/latin-500.css";
+
+@custom-variant dark (&:where([data-theme="dark"], [data-theme="dark"] *));
+
+/* Ckiiya Phone brand tokens (brand guide v0.2, Lake palette). Token names
+   match Ckiiya SBC, so the components are shared; the values are Phone's.
+   Sun is the main button; coral is only ever the two dots of the mark. */
+:root {
+  color-scheme: light;
+  --page: #eff7f6;
+  --surface: #ffffff;
+  --surface-2: #e3f0ee;
+  --ink: #0a3d44;
+  --ink-2: #426569;
+  --line: #d2e4e1;
+  --grid: #e4efed;
+  --axis: #b9d3cf;
+  --ring: #d2e4e1;
+  --primary: #ffc23d;
+  --primary-ink: #0a3d44;
+  --link: #0a6f78;
+  --focus: #e0482a;
+  --series-1: #0e8c96;
+  --series-2: #6a4ce2;
+  --series-3: #f2a600;
+  --ok: #0a7d43;
+  --warn: #a35200;
+  --critical: #c8243b;
+  --presence-available: #0a7d43;
+  --presence-ringing: #a35200;
+  --presence-on-call: #2563c9;
+  --presence-on-hold: #6a4ce2;
+  --presence-dnd: #c8243b;
+  --presence-offline: #426569;
+  --logo-ink: #0a3d44;
+  --logo-dot: #ff5b3a;
+  --logo-pill: #0a3d44;
+}
+:root[data-theme="dark"] {
+  color-scheme: dark;
+  --page: #061c20;
+  --surface: #0b2a2f;
+  --surface-2: #113840;
+  --ink: #eaf7f5;
+  --ink-2: #a5c8c4;
+  --line: #1e4a51;
+  --grid: #123238;
+  --axis: #2a5a61;
+  --ring: #1e4a51;
+  --primary: #ffc23d;
+  --primary-ink: #0a3d44;
+  --link: #7fd6d0;
+  --focus: #ff8a70;
+  --series-1: #2bb8c2;
+  --series-2: #a08cff;
+  --series-3: #cc8a10;
+  --ok: #3ccf7a;
+  --warn: #f5a524;
+  --critical: #ff6b81;
+  --presence-available: #3ccf7a;
+  --presence-ringing: #f5a524;
+  --presence-on-call: #74a7ff;
+  --presence-on-hold: #a08cff;
+  --presence-dnd: #ff6b81;
+  --presence-offline: #a5c8c4;
+  --logo-ink: #eaf7f5;
+  --logo-dot: #ff6b4a;
+  --logo-pill: #ffc23d;
+}
+
+@theme inline {
+  --color-page: var(--page);
+  --color-surface: var(--surface);
+  --color-surface-2: var(--surface-2);
+  --color-ink: var(--ink);
+  --color-ink-2: var(--ink-2);
+  --color-line: var(--line);
+  --color-primary: var(--primary);
+  --color-primary-ink: var(--primary-ink);
+  --color-accent: var(--link);
+  --color-focus: var(--focus);
+  --color-good: var(--ok);
+  --color-good-ink: var(--ok);
+  --color-warning: var(--warn);
+  --color-serious: var(--warn);
+  --color-critical: var(--critical);
+  --font-sans: "DM Sans", ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  --font-display: "Sora", "DM Sans", ui-sans-serif, system-ui, sans-serif;
+  --font-mono: "DM Mono", ui-monospace, "SF Mono", Menlo, Consolas, monospace;
+}
+
+html, body, #root { height: 100%; }
+body { background: var(--page); color: var(--ink); font-family: var(--font-sans); -webkit-font-smoothing: antialiased; }
+h1, h2, h3 { font-family: var(--font-display); font-weight: 600; }
+.tabular { font-variant-numeric: tabular-nums; }
+@layer base {
+  :focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
+}
+/* Ringing is the only state allowed to move, and only while it rings. */
+@keyframes ring-pulse { 0%, 100% { opacity: 1 } 50% { opacity: .45 } }
+.ring-pulse { animation: ring-pulse 1.6s ease-in-out infinite; }
+@media (prefers-reduced-motion: reduce) { .ring-pulse { animation: none; } }

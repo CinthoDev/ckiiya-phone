@@ -1,0 +1,5 @@
+// Install Debian security updates automatically; never reboot on our own.
+Unattended-Upgrade::Origins-Pattern { "origin=Debian,codename=${distro_codename}-security"; };
+Unattended-Upgrade::Automatic-Reboot "false";
+APT::Periodic::Update-Package-Lists "1";
+APT::Periodic::Unattended-Upgrade "1";

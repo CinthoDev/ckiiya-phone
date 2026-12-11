@@ -1,0 +1,4 @@
+# Settings for ckiiya-phone (see ckiiya-phone -help).
+PHONE_LISTEN=:8080
+# PHONE_WEB_CERT=/var/lib/ckiiya-phone/tls/web-cert.pem
+# PHONE_WEB_KEY=/var/lib/ckiiya-phone/tls/web-key.pem

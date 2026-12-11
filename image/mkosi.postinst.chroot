@@ -1,0 +1,21 @@
+#!/bin/sh
+# Runs inside the image after packages are installed.
+set -e
+addgroup --system --gid 10001 phone
+adduser --system --uid 10001 --ingroup phone --home /var/lib/ckiiya-phone --no-create-home phone
+# Asterisk finds its prompts under /var/lib/asterisk; the sounds come from
+# Debian's packages.
+test -e /usr/share/asterisk/sounds/en || ln -s en_US_f_Allison /usr/share/asterisk/sounds/en
+rm -rf /var/lib/asterisk/sounds && ln -s /usr/share/asterisk/sounds /var/lib/asterisk/sounds
+ldconfig
+systemctl enable ckiiya-phone.service ckiiya-phone-asterisk.service \
+	nftables.service ssh.service systemd-timesyncd.service unattended-upgrades.service
+# First boot grows the root partition to fill the disk.
+systemctl enable systemd-repart.service 2>/dev/null || true
+cat > /etc/motd <<'MOTD'
+
+  Ckiiya Phone 1.0.0 - open the web UI at http://<this address>:8080
+  Logs: journalctl -u ckiiya-phone -u ckiiya-phone-asterisk
+        Asterisk's own log: /var/lib/ckiiya-phone/log/messages
+
+MOTD

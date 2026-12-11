@@ -1,0 +1,31 @@
+[Unit]
+Description=Ckiiya Phone control service (web UI, API, Asterisk config)
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+User=phone
+Group=phone
+EnvironmentFile=-/etc/default/ckiiya-phone
+Environment=PHONE_DATA_DIR=/var/lib/ckiiya-phone
+ExecStart=/usr/local/bin/ckiiya-phone
+Restart=always
+RestartSec=2
+StateDirectory=ckiiya-phone
+StateDirectoryMode=0750
+# Hardening: ckiiya-phone only needs its data directory and the network.
+NoNewPrivileges=yes
+ProtectSystem=strict
+ProtectHome=yes
+PrivateTmp=yes
+PrivateDevices=yes
+ProtectKernelTunables=yes
+ProtectKernelModules=yes
+ProtectControlGroups=yes
+RestrictAddressFamilies=AF_INET AF_INET6 AF_UNIX AF_NETLINK
+LockPersonality=yes
+MemoryDenyWriteExecute=yes
+SystemCallArchitectures=native
+
+[Install]
+WantedBy=multi-user.target
