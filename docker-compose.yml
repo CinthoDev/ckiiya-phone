@@ -1,0 +1,47 @@
+# Ckiiya Phone: Asterisk + ckiiya-phone (web UI, API and config generator).
+#
+#   docker compose up -d --build
+#   open http://<this-host>:8080 and create the first admin account
+#
+# Both services use host networking: phones and the Ckiiya SBC reach SIP
+# (5060) and the RTP port range directly, and ckiiya-phone drives Asterisk over
+# the manager interface on 127.0.0.1:5038. They share one data volume: the
+# config ckiiya-phone writes, voicemail, recordings and prompts.
+
+name: ckiiya-phone
+
+x-common: &common
+  network_mode: host
+  restart: unless-stopped
+  volumes:
+    - phone-data:/var/lib/ckiiya-phone
+  environment: &env
+    # Times in call history, voicemail and recordings use this zone.
+    TZ: "${TZ:-Africa/Kampala}"
+  logging:
+    driver: json-file
+    options: { max-size: "10m", max-file: "3" }
+
+services:
+  ckiiya-phone:
+    <<: *common
+    build: { context: ., args: { VERSION: "1.0.0" } }
+    image: ckiiya/phone:1.0.0
+    environment:
+      <<: *env
+      PHONE_LISTEN: "${PHONE_LISTEN:-:8080}"
+      # Optional: create this admin on first start instead of the setup screen.
+      PHONE_ADMIN_USER: "${PHONE_ADMIN_USER:-}"
+      PHONE_ADMIN_PASSWORD: "${PHONE_ADMIN_PASSWORD:-}"
+      # Optional: serve the UI over HTTPS.
+      PHONE_WEB_CERT: "${PHONE_WEB_CERT:-}"
+      PHONE_WEB_KEY: "${PHONE_WEB_KEY:-}"
+
+  asterisk:
+    <<: *common
+    build: ./asterisk
+    image: ckiiya/phone-asterisk:1.0.0
+    depends_on: [ckiiya-phone]
+
+volumes:
+  phone-data:
