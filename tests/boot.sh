@@ -18,8 +18,9 @@ set -euo pipefail
 IMG="$(realpath "${1:?usage: tests/boot.sh <image.qcow2>}")"
 HERE="$(cd "$(dirname "$0")" && pwd)"
 SIPP="${SIPP_IMAGE:-ctaloi/sipp}"
-CODE="${OVMF_CODE:-$(ls /usr/share/OVMF/OVMF_CODE_4M.fd /usr/share/OVMF/OVMF_CODE.fd 2>/dev/null | head -1)}"
-VARS="${OVMF_VARS:-$(ls /usr/share/OVMF/OVMF_VARS_4M.fd /usr/share/OVMF/OVMF_VARS.fd 2>/dev/null | head -1)}"
+first() { for f in "$@"; do [ -e "$f" ] && { echo "$f"; return 0; }; done; return 0; }
+CODE="${OVMF_CODE:-$(first /usr/share/OVMF/OVMF_CODE_4M.fd /usr/share/OVMF/OVMF_CODE.fd)}"
+VARS="${OVMF_VARS:-$(first /usr/share/OVMF/OVMF_VARS_4M.fd /usr/share/OVMF/OVMF_VARS.fd)}"
 SSH_PORT=2222 WEB_PORT=18080 SIP_PORT=15060
 API="http://127.0.0.1:$WEB_PORT"
 W=$(mktemp -d); JAR="$W/jar"
