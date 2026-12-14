@@ -1,9 +1,0 @@
-# DHCP on the first NIC. For a static address, see docs/install.md.
-auto lo
-iface lo inet loopback
-allow-hotplug eth0
-iface eth0 inet dhcp
-allow-hotplug ens3
-iface ens3 inet dhcp
-allow-hotplug enp1s0
-iface enp1s0 inet dhcp
