@@ -27,7 +27,10 @@ W=$(mktemp -d); JAR="$W/jar"
 pass=0; fail=0
 ok()  { echo "  PASS  $*"; pass=$((pass+1)); }
 bad() { echo "  FAIL  $*"; fail=$((fail+1)); }
-vm()  { ssh -q -i "$W/key" -p $SSH_PORT -o StrictHostKeyChecking=no -o UserKnownHostsFile=/dev/null -o ConnectTimeout=5 root@127.0.0.1 "$@"; }
+# One shared SSH connection: the image's firewall allows 10 new SSH
+# connections a minute per address, which one per check would exceed.
+vm()  { ssh -q -i "$W/key" -p $SSH_PORT -o StrictHostKeyChecking=no -o UserKnownHostsFile=/dev/null -o ConnectTimeout=5 \
+          -o ControlMaster=auto -o ControlPath="$W/ssh-%C" -o ControlPersist=120 root@127.0.0.1 "$@"; }
 ast() { vm "cd / && runuser -u phone -- asterisk -C /var/lib/ckiiya-phone/asterisk/asterisk.conf -rx '$1'"; }
 api() { curl -fsS -b "$JAR" -c "$JAR" -H 'Content-Type: application/json' "$@"; }
 py()  { python3 -c "import json,sys; d=json.load(sys.stdin); $1"; }
@@ -54,7 +57,7 @@ qemu-system-x86_64 -machine q35 "${accel[@]}" -m 2048 -smp 2 \
   -smbios "type=11,value=io.systemd.credential.binary:ssh.authorized_keys.root=$(base64 -w0 "$W/key.pub")" \
   -display none -serial file:"$W/console.log" -daemonize -pidfile "$W/qemu.pid"
 start=$(date +%s)
-for _ in $(seq 120); do vm true 2>/dev/null && break; sleep 5; done
+for _ in $(seq 60); do vm true 2>/dev/null && break; sleep 10; done
 vm true 2>/dev/null && ok "booted, SSH with the provisioned key after $(( $(date +%s) - start )) s (${accel[1]})" || { bad "no SSH after 10 minutes"; exit 1; }
 
 echo "== system"
@@ -103,8 +106,9 @@ n=$(api "$API/api/calls?limit=5" | py 'print(sum(1 for c in d["rows"] if c["stat
 
 echo "== reboot"
 vm 'systemctl reboot' || true
+ssh -O exit -o ControlPath="$W/ssh-%C" -p $SSH_PORT root@127.0.0.1 2>/dev/null || true
 sleep 10
-for _ in $(seq 60); do vm true 2>/dev/null && break; sleep 5; done
+for _ in $(seq 30); do vm true 2>/dev/null && break; sleep 10; done
 api -X POST "$API/api/login" -d '{"username":"admin","password":"boot-test-pw-123"}' >/dev/null 2>&1 || sleep 10
 api -X POST "$API/api/login" -d '{"username":"admin","password":"boot-test-pw-123"}' >/dev/null 2>&1 \
   && api "$API/api/extensions" | py 'sys.exit(0 if any(e["number"]=="2001" for e in d) else 1)' \
