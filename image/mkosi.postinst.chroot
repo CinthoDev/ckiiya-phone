@@ -9,9 +9,11 @@ test -e /usr/share/asterisk/sounds/en || ln -s en_US_f_Allison /usr/share/asteri
 rm -rf /var/lib/asterisk/sounds && ln -s /usr/share/asterisk/sounds /var/lib/asterisk/sounds
 ldconfig
 systemctl enable ckiiya-phone.service ckiiya-phone-asterisk.service \
+	systemd-networkd.service systemd-resolved.service \
 	nftables.service ssh.service systemd-timesyncd.service unattended-upgrades.service
+ln -sf /run/systemd/resolve/stub-resolv.conf /etc/resolv.conf
 # First boot grows the root partition to fill the disk.
-systemctl enable systemd-repart.service 2>/dev/null || true
+systemctl enable ckiiya-growroot.service
 cat > /etc/motd <<'MOTD'
 
   Ckiiya Phone 1.0.0 - open the web UI at http://<this address>:8080

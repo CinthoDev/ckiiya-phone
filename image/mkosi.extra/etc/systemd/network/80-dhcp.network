@@ -1,0 +1,11 @@
+# DHCP on any wired NIC, whatever the hypervisor names it (eth0, ens18,
+# enp0s2, ...). For a static address, see docs/install.md.
+[Match]
+Type=ether
+Name=en* eth*
+
+[Network]
+DHCP=yes
+
+[DHCPv4]
+UseDomains=yes

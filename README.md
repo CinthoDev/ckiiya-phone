@@ -92,7 +92,11 @@ firewall, SSH keys only, and automatic security updates. See
 
 ```sh
 sudo ./image/build.sh     # or run the "image" job of the CI workflow
+tests/boot.sh image/build/ckiiya-phone-1.0.0-amd64.qcow2   # boot it in QEMU and test it
 ```
+
+The CI "image" run also boot-tests the image in QEMU (UEFI): no failed units,
+DHCP, services, firewall, first-run setup, an extension and a call, and a reboot.
 
 ## Repository layout
 
