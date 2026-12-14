@@ -1,0 +1,21 @@
+[Unit]
+Description=Ckiiya Phone call engine (Asterisk, supervised)
+After=ckiiya-phone.service
+Wants=ckiiya-phone.service
+
+[Service]
+User=phone
+Group=phone
+Environment=PHONE_DATA_DIR=/var/lib/ckiiya-phone
+ExecStart=/usr/local/lib/ckiiya-phone/supervise-asterisk.sh
+Restart=always
+RestartSec=2
+KillMode=mixed
+LimitNOFILE=65536
+NoNewPrivileges=yes
+ProtectSystem=full
+ProtectHome=yes
+PrivateTmp=yes
+
+[Install]
+WantedBy=multi-user.target
