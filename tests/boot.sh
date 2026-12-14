@@ -28,6 +28,7 @@ pass=0; fail=0
 ok()  { echo "  PASS  $*"; pass=$((pass+1)); }
 bad() { echo "  FAIL  $*"; fail=$((fail+1)); }
 vm()  { ssh -q -i "$W/key" -p $SSH_PORT -o StrictHostKeyChecking=no -o UserKnownHostsFile=/dev/null -o ConnectTimeout=5 root@127.0.0.1 "$@"; }
+ast() { vm "cd / && runuser -u phone -- asterisk -C /var/lib/ckiiya-phone/asterisk/asterisk.conf -rx '$1'"; }
 api() { curl -fsS -b "$JAR" -c "$JAR" -H 'Content-Type: application/json' "$@"; }
 py()  { python3 -c "import json,sys; d=json.load(sys.stdin); $1"; }
 cleanup() {
@@ -48,7 +49,7 @@ accel=(-accel tcg); [ -w /dev/kvm ] && accel=(-accel kvm -cpu host)
 qemu-system-x86_64 -machine q35 "${accel[@]}" -m 2048 -smp 2 \
   -drive if=pflash,format=raw,readonly=on,file="$CODE" -drive if=pflash,format=raw,file="$W/vars.fd" \
   -drive file="$W/disk.qcow2",if=virtio \
-  -netdev user,id=n0,hostfwd=tcp:127.0.0.1:$SSH_PORT-:22,hostfwd=tcp:127.0.0.1:$WEB_PORT-:8080,hostfwd=udp:127.0.0.1:$SIP_PORT-:5060 \
+  -netdev user,id=n0,hostfwd=tcp:127.0.0.1:$SSH_PORT-:22,hostfwd=tcp:127.0.0.1:$WEB_PORT-:8080,hostfwd=udp:0.0.0.0:$SIP_PORT-:5060 \
   -device virtio-net-pci,netdev=n0 \
   -smbios "type=11,value=io.systemd.credential.binary:ssh.authorized_keys.root=$(base64 -w0 "$W/key.pub")" \
   -display none -serial file:"$W/console.log" -daemonize -pidfile "$W/qemu.pid"
@@ -57,18 +58,21 @@ for _ in $(seq 120); do vm true 2>/dev/null && break; sleep 5; done
 vm true 2>/dev/null && ok "booted, SSH with the provisioned key after $(( $(date +%s) - start )) s (${accel[1]})" || { bad "no SSH after 10 minutes"; exit 1; }
 
 echo "== system"
-vm 'systemctl is-system-running --wait' >/dev/null 2>&1 && ok "system running, no failed units" || bad "failed units: $(vm 'systemctl --failed --no-legend --plain' | tr '\n' ' ')"
+if vm 'systemctl is-system-running --wait' >/dev/null 2>&1; then ok "system running, no failed units"; else
+  bad "failed units: $(vm 'systemctl --failed --no-legend --plain' | tr '\n' ' ')"
+  for u in $(vm 'systemctl --failed --no-legend --plain' | awk '{print $1}'); do echo "        -- $u:"; vm "journalctl -b -u $u --no-pager -o cat | tail -n 15" | sed 's/^/        /'; done
+fi
 [ "$(vm hostname)" = ckiiya-phone-01 ] && ok "hostname ckiiya-phone-01" || bad "hostname is $(vm hostname)"
 ip=$(vm "ip -4 -o addr show scope global | awk '{print \$4}'" | head -1)
 [ -n "$ip" ] && ok "network up by DHCP ($ip on $(vm "ip -4 -o addr show scope global | awk '{print \$2}'" | head -1))" || bad "no IPv4 address"
 size=$(vm "df -BG --output=size / | tail -1 | tr -dc 0-9")
-[ "$size" -ge 6 ] && ok "root partition grew to ${size} GB" || bad "root partition is ${size} GB"
+[ "$size" -ge 6 ] && ok "root partition grew to ${size} GB" || { bad "root partition is ${size} GB"; vm 'lsblk; journalctl -b -u ckiiya-growroot --no-pager -o cat | tail -n 15' | sed 's/^/        /'; }
 for u in ckiiya-phone ckiiya-phone-asterisk nftables ssh; do
   [ "$(vm systemctl is-active $u)" = active ] && ok "$u active" || bad "$u is $(vm systemctl is-active $u)"
 done
 owner=$(vm 'for p in /proc/[0-9]*; do [ "$(cat $p/comm 2>/dev/null)" = asterisk ] && stat -c %U $p; done | sort -u')
 [ "$owner" = phone ] && ok "Asterisk runs as user phone" || bad "Asterisk runs as: $owner"
-v=$(vm 'runuser -u phone -- asterisk -C /var/lib/ckiiya-phone/asterisk/asterisk.conf -rx "core show version"' || true)
+v=$(ast "core show version" || true)
 grep -q "Asterisk 22" <<<"$v" && ok "$v" || bad "Asterisk did not answer: $v"
 vm 'nft list ruleset' | grep -q 'policy drop' && ok "firewall loaded (default drop)" || bad "firewall not loaded"
 vm 'ss -ltn' | grep -q '127.0.0.1:5038' && ! vm 'ss -ltn' | grep -q '0.0.0.0:5038' && ok "AMI on 127.0.0.1 only" || bad "AMI listening: $(vm 'ss -ltn | grep 5038')"
@@ -85,10 +89,13 @@ api "$API/api/status" | py 'sys.exit(0 if d["asterisk_up"] else 1)' && ok "API r
 echo "== extension and a call"
 api -X POST "$API/api/extensions" -d '{"number":"2001","name":"Boot test","secret":"bootTestSecret123","vm_enabled":true,"vm_pin":"1234","ring_seconds":15,"record":"none","max_contacts":1,"enabled":true}' >/dev/null
 sleep 2
-vm 'runuser -u phone -- asterisk -C /var/lib/ckiiya-phone/asterisk/asterisk.conf -rx "pjsip show endpoint 2001"' | grep -q "Endpoint:  2001" && ok "extension 2001 live in Asterisk" || bad "extension 2001 not in Asterisk"
+ast "pjsip show endpoint 2001" | grep -q "Endpoint:  2001" && ok "extension 2001 live in Asterisk" || bad "extension 2001 not in Asterisk"
 cp "$HERE/sipp/call.xml" "$W/call.xml"
-r=$(docker run --rm --network host -v "$W:/scen" --entrypoint sh "$SIPP" -c \
-  "mkdir -p pcap && cp *.pcap pcap/ 2>/dev/null; sipp 127.0.0.1:$SIP_PORT -sf /scen/call.xml -s '*43' -set caller 2001 -au 2001 -ap bootTestSecret123 -i 127.0.0.1 -p 25064 -m 1 -aa -timeout 40 -nostdin >/dev/null 2>&1; echo \$?")
+# SIPp runs on Docker's bridge, as in e2e.sh, and reaches the VM through the
+# host's bridge address and QEMU's forwarded SIP port.
+gw=$(docker network inspect bridge -f '{{(index .IPAM.Config 0).Gateway}}')
+r=$(docker run --rm -v "$W:/scen" --entrypoint sh "$SIPP" -c \
+  "mkdir -p pcap && cp *.pcap pcap/ 2>/dev/null; sipp $gw:$SIP_PORT -sf /scen/call.xml -s '*43' -set caller 2001 -au 2001 -ap bootTestSecret123 -p 5064 -m 1 -aa -timeout 40 -nostdin -trace_err -error_file /scen/err.log >/dev/null 2>&1; r=\$?; [ \$r = 0 ] || grep -h -A3 'Aborting\|Timeout' /scen/err.log | sed 's/^/        /' >&2; echo \$r")
 [ "$r" = 0 ] && ok "call from 2001 to the echo test answered" || bad "echo test call failed (sipp exit $r)"
 sleep 3
 n=$(api "$API/api/calls?limit=5" | py 'print(sum(1 for c in d["rows"] if c["status"]=="answered"))')

@@ -13,7 +13,7 @@ systemctl enable ckiiya-phone.service ckiiya-phone-asterisk.service \
 	nftables.service ssh.service systemd-timesyncd.service unattended-upgrades.service
 ln -sf /run/systemd/resolve/stub-resolv.conf /etc/resolv.conf
 # First boot grows the root partition to fill the disk.
-systemctl enable systemd-repart.service 2>/dev/null || true
+systemctl enable ckiiya-growroot.service
 cat > /etc/motd <<'MOTD'
 
   Ckiiya Phone 1.0.0 - open the web UI at http://<this address>:8080
