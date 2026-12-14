@@ -24,7 +24,7 @@ Upgrading: `git pull && docker compose up -d --build`.
 Build it (or download it from the CI "image" job):
 
 ```sh
-sudo apt install mkosi qemu-utils zstd systemd-boot systemd-boot-efi  # mkosi >= 24, plus docker
+sudo apt install mkosi qemu-utils zstd systemd-boot systemd-boot-efi mtools dosfstools  # mkosi >= 24, plus docker
 sudo ./image/build.sh
 ```
 
