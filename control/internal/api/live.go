@@ -477,6 +477,12 @@ func groupCalls(rows []store.CDR) []call {
 			}
 		case c.Disposition == "ANSWERED" && c.LastApp == "VoiceMail":
 			st = "voicemail"
+		case c.Disposition == "ANSWERED" && c.DstChannel == "" && c.LastApp == "Queue":
+			// Hung up while waiting in a queue: nobody took it.
+		case c.Disposition == "ANSWERED" && c.DstChannel == "":
+			// Answered by the PBX itself: an IVR menu, the echo test, a
+			// voicemail menu (*97) or a prompt.
+			st = "answered"
 		case c.Disposition == "BUSY":
 			st = "busy"
 		case c.Disposition == "FAILED" || c.Disposition == "CONGESTION":

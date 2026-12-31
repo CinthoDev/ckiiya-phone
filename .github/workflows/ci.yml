@@ -74,3 +74,18 @@ jobs:
         with:
           name: ckiiya-phone-image
           path: image/build/ckiiya-phone-*-amd64.qcow2
+
+  boot:
+    needs: image
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with: { name: ckiiya-phone-image, path: image/build }
+      - name: Install QEMU and UEFI firmware
+        run: |
+          sudo apt-get update && sudo apt-get install -y qemu-system-x86 qemu-utils ovmf
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm.rules
+          sudo udevadm control --reload-rules && sudo udevadm trigger --name-match=kvm
+      - name: Boot test
+        run: tests/boot.sh image/build/ckiiya-phone-*-amd64.qcow2

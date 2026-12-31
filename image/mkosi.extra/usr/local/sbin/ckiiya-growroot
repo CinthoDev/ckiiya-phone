@@ -1,0 +1,12 @@
+#!/bin/sh
+# Grows the root partition and its ext4 file system to the end of the disk,
+# once (the image is built small and copied onto a bigger disk).
+set -eu
+part=$(findmnt -no SOURCE /)
+name=$(basename "$(readlink -f "$part")")
+disk=/dev/$(basename "$(readlink -f "/sys/class/block/$name/..")")
+num=$(cat "/sys/class/block/$name/partition")
+# growpart exits 1 with NOCHANGE when there is nothing to grow.
+growpart "$disk" "$num" || [ $? -eq 1 ]
+resize2fs "$part"
+touch /var/lib/ckiiya-growroot.done

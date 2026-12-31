@@ -37,17 +37,22 @@ result into the image. You get `image/build/ckiiya-phone-1.0.0-amd64.qcow2`.
   (`qm importdisk <vmid> ckiiya-phone-1.0.0-amd64.qcow2 <storage>`).
 - **Bare metal**: `zstd -dc ckiiya-phone_1.0.0.raw.zst | sudo dd of=/dev/sdX bs=4M status=progress`.
 
-The root partition grows to the disk size on first boot. The network uses
-DHCP; a PBX is better on a static address, so edit
-`/etc/network/interfaces.d/default`:
+The root partition grows to the disk size on first boot. Every wired NIC
+uses DHCP (systemd-networkd). A PBX is better on a static address: replace
+`/etc/systemd/network/80-dhcp.network` with, for example,
 
 ```
-auto eth0
-iface eth0 inet static
-    address 10.0.0.20/24
-    gateway 10.0.0.1
-    dns-nameservers 1.1.1.1 8.8.8.8
+[Match]
+Name=en* eth*
+
+[Network]
+Address=10.0.0.20/24
+Gateway=10.0.0.1
+DNS=1.1.1.1
+DNS=8.8.8.8
 ```
+
+and run `systemctl restart systemd-networkd`.
 
 The root account has no password and SSH accepts keys only. Add your key from
 the VM console: `mkdir -p /root/.ssh && nano /root/.ssh/authorized_keys`.

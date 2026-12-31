@@ -1,0 +1,14 @@
+[Unit]
+Description=Grow the root partition and file system to fill the disk
+DefaultDependencies=no
+After=local-fs.target
+Before=ckiiya-phone.service ckiiya-phone-asterisk.service
+ConditionPathExists=!/var/lib/ckiiya-growroot.done
+
+[Service]
+Type=oneshot
+ExecStart=/usr/local/sbin/ckiiya-growroot
+RemainAfterExit=yes
+
+[Install]
+WantedBy=multi-user.target
