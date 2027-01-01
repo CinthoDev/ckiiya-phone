@@ -21,7 +21,9 @@ Upgrading: `git pull && docker compose up -d --build`.
 
 ## Option B: Appliance image (VM or bare metal)
 
-Build it (or download it from the CI "image" job):
+Download `ckiiya-phone-<version>-amd64.qcow2` from the
+[latest release](https://github.com/CinthoDev/ckiiya-phone/releases/latest),
+or build it yourself:
 
 ```sh
 sudo apt install mkosi qemu-utils zstd systemd-boot systemd-boot-efi mtools dosfstools  # mkosi >= 24, plus docker
@@ -89,3 +91,12 @@ network in the firewall, or serve it over HTTPS by setting `PHONE_WEB_CERT` and
 Any SIP phone or softphone works. Per extension, *Phone setup* in the UI shows
 the server address, user name and password. Use G.711 a-law (the default) and
 RFC 2833 / RFC 4733 DTMF.
+
+## Releases
+
+Each release is made by the Release workflow when `VERSION` changes on
+`main` (or by hand from the Actions tab). It checks that `VERSION` matches
+`ImageVersion` in `image/mkosi.conf`, runs CI with the image build and boot
+test, and publishes the image and its checksum as a GitHub release. To
+release, bump both and merge.
+
