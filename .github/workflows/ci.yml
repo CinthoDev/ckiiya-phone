@@ -10,6 +10,11 @@ on:
         description: Also build the appliance disk image
         type: boolean
         default: false
+  workflow_call:
+    inputs:
+      build_image:
+        type: boolean
+        default: false
 
 permissions:
   contents: read
@@ -55,7 +60,7 @@ jobs:
           (cd /tmp/ckiiya-sbc && docker compose logs --tail 100) || true
 
   image:
-    if: github.event_name == 'workflow_dispatch' && inputs.build_image
+    if: inputs.build_image
     runs-on: ubuntu-24.04
     needs: test
     steps:

@@ -1,0 +1,64 @@
+name: Release
+
+# Publishes a GitHub release when VERSION changes on main (or by hand):
+# the appliance image, built and boot-tested by CI, and its checksum.
+
+on:
+  push:
+    branches: [main]
+    paths: [VERSION]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency: { group: release, cancel-in-progress: false }
+
+jobs:
+  check:
+    runs-on: ubuntu-24.04
+    outputs: { version: "${{ steps.v.outputs.version }}" }
+    steps:
+      - uses: actions/checkout@v4
+      - id: v
+        run: echo "version=$(cat VERSION)" >> "$GITHUB_OUTPUT"
+      - name: VERSION matches the image version
+        run: |
+          img=$(sed -n 's/^ImageVersion=//p' image/mkosi.conf)
+          if [ "$img" != "$(cat VERSION)" ]; then echo "::error::VERSION is $(cat VERSION) but image/mkosi.conf has ImageVersion=$img"; exit 1; fi
+      - name: Not released yet
+        env: { GH_TOKEN: "${{ github.token }}" }
+        run: |
+          if gh release view "v$(cat VERSION)" >/dev/null 2>&1; then echo "::error::v$(cat VERSION) already exists; bump VERSION"; exit 1; fi
+
+  ci:
+    needs: check
+    uses: ./.github/workflows/ci.yml
+    with: { build_image: true }
+
+  publish:
+    needs: [check, ci]
+    runs-on: ubuntu-24.04
+    env: { VERSION: "${{ needs.check.outputs.version }}" }
+    steps:
+      - uses: actions/download-artifact@v4
+        with: { name: ckiiya-phone-image, path: dist }
+      - name: Publish
+        env: { GH_TOKEN: "${{ github.token }}" }
+        run: |
+          cd dist
+          IMG=ckiiya-phone-$VERSION-amd64.qcow2
+          test -f "$IMG"
+          sha256sum "$IMG" > SHA256SUMS
+          cat > notes.md <<NOTES
+          Ckiiya Phone $VERSION
+
+          - **$IMG**: appliance image for virtual machines (KVM, Proxmox; convert with \`qemu-img\` for VMware or Hyper-V). Debian 12, UEFI.
+          - **SHA256SUMS**: checksum of the image.
+
+          Create a VM with UEFI (OVMF) firmware, 2 vCPU and 2 GB RAM and import the qcow2 as its disk. Then open \`http://<address>:8080\`; the setup token is in \`journalctl -u ckiiya-phone | grep "setup token"\`. See [docs/install.md](https://github.com/$GITHUB_REPOSITORY/blob/v$VERSION/docs/install.md).
+
+          Built from this commit and boot-tested in QEMU (UEFI) by [this run]($GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID).
+          NOTES
+          gh release create "v$VERSION" -R "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" \
+            --title "Ckiiya Phone $VERSION" --notes-file notes.md "$IMG" SHA256SUMS
